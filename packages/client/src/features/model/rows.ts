@@ -2,13 +2,13 @@ import { AUTO_POPOVER_ALL } from '../../constants'
 import { levelOneSections as selectLevelOneSections } from './level-one'
 import { readPrefs } from '../../core/prefs'
 import { localized } from '../../core/i18n'
-import { buildModelLabel, modelBrand } from './brand'
-import { modelCopy, resolveModelCopy } from './model-copy'
+import { buildClaimedModelLabel, buildModelLabel, modelBrand } from './brand'
+import { modelCopy, resolveModelCopy } from '../../shared/model-copy'
 import { releaseTag } from './release-tag'
 import { buildElement } from '@dsh-claude-style/engine/dom'
 import { POPOVER_CHECK_SVG, buildPopoverItem } from '../../shared/popover'
 import { hostTooltip } from '../../shared/host-tooltip'
-import { travelCardHeight } from '../../shared/card-resize'
+import { travelCardHeight } from './card-resize'
 import type { HostTooltip } from '../../shared/host-tooltip'
 import type { createHoverIntent } from '../../shared/popover'
 import type { HostContext } from '@dsh-claude-style/engine/host'
@@ -20,9 +20,11 @@ import { modelComparator as compareModelOrder } from './model-order'
  * the row half of the model picker feature. createModelRows reaches the
  * feature's closure only through its options: ctx (the copy lookup),
  * pickModel(provider, modelId) (commit a row), subHoverIntent (the
- * More-models dwell/grace), and isSubOpen() / closeSub() / openSub() (the
- * second level's state). The two SVG strings stay at the fragment's top
- * level; the pure ordering rules live in model-order.ts.
+ * More-models dwell/grace), isSubOpen() / closeSub() / openSub() (the
+ * second level's state), rate (the peak rate meter's badge) and label (the
+ * host's inline model label, when a plugin owns the row's words). The two SVG
+ * strings stay at the fragment's top level; the pure ordering rules live in
+ * model-order.ts.
  */
 export const MODEL_CHEVRON_SVG = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg>'
 
@@ -66,6 +68,12 @@ export function createModelRows(options: {
   openSub: (focusField?: boolean) => void
   /** The peak rate meter's badge for one row, or null (features/peakrate). */
   rate: (provider: string, modelId: string) => HTMLElement | null
+  /**
+   * The row's own words, when a plugin owns the host's inline model label
+   * (model-label.ts): a cell the picker's slot bridge fills, or null when no
+   * contribution stands and the row keeps the skin's own label.
+   */
+  label?: (group: HostModelGroup, model: HostModelEntry, selected: boolean) => HTMLElement | null
   /**
    * Place the open cards again from their own size. A card anchored above its
    * trigger is laid out from its height, so the travel a fold starts has to be
@@ -164,8 +172,8 @@ export function createModelRows(options: {
    * One provider's heading, its fold control and its models. The heading is the
    * rule the list already had — the name first, the divider running to the
    * right edge — with the caret after the name in the name's own ink. The fold
-   * is the open card's own state: nothing is stored, so reopening the picker or
-   * reloading the page finds every group open again.
+   * is the open card's own state: nothing per group is stored, so reopening the
+   * picker starts from the reader's `modelGroupsFolded` choice.
    */
   function buildProviderGroup(group: HostModelGroup, models: HostModelEntry[], name: string, current: { group: HostModelGroup, model: HostModelEntry } | null, withDescription: boolean) {
     const section = buildElement('div', 'dsh-claude-model-group-section')
@@ -175,10 +183,15 @@ export function createModelRows(options: {
     // A provider that needs no naming (the official source) keeps the bare
     // rule: there is no word for the reader to press.
     if (name !== '') {
+      // A group starts from the picker's default fold, not from a remembered
+      // per-group state: the reader's setting decides, and the toggle flips
+      // only this group for as long as the card stands.
+      const open = !readPrefs().modelGroupsFolded
       const toggle = buildElement('button', 'dsh-claude-model-group-toggle')
       toggle.type = 'button'
-      toggle.setAttribute('aria-expanded', 'true')
+      toggle.setAttribute('aria-expanded', String(open))
       toggle.setAttribute('aria-controls', content.id)
+      content.hidden = !open
       toggle.appendChild(buildElement('span', 'dsh-claude-model-rule-name', name))
       const caret = buildElement('span', 'dsh-claude-model-group-caret')
       caret.innerHTML = PROVIDER_CARET_SVG
@@ -244,7 +257,13 @@ export function createModelRows(options: {
     // the row's own contents spell neither of the two.
     item.setAttribute('aria-label', name)
     const line = buildElement('span', 'dsh-claude-model-line')
-    line.appendChild(buildModelLabel(name, brand))
+    // A plugin may own the row's words: the host's inline model label renders
+    // where the model's name stands, and the vendor lockup stays beside it. The
+    // release tag is the skin's own metadata and keeps its place.
+    const claimed = options.label === undefined ? null : options.label(group, model, selected)
+    line.appendChild(claimed === null
+      ? buildModelLabel(name, brand)
+      : buildClaimedModelLabel(name, brand, claimed))
     const tag = releaseTag(group.id, model)
     if (tag !== null) line.appendChild(buildElement('span', 'dsh-claude-model-tag', tag))
     copy.appendChild(line)

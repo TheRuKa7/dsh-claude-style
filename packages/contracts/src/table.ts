@@ -2,8 +2,8 @@
  * Build/test registry for dom.ts literals and their live-host probes (D3, D92).
  * Every literal needs an entry and every id a manifest owner (D76).
  */
-import * as dom from './dom'
-import { REWIND_PEER_PACKAGE } from './session-rewind'
+import * as dom from '@dsh-claude-style/contracts/dom'
+import { REWIND_PEER_PACKAGE } from '@dsh-claude-style/contracts/session-rewind'
 
 /** Live page state required by a probe; `any` has no state requirement (D92). */
 type HostDomProbeState = 'any' | 'hero' | 'sending' | 'streaming' | 'conversation' | 'menu' | 'dark'
@@ -61,6 +61,7 @@ export const HOST_DOM: HostDomEntry[] = [
   { id: 'chat.message-actions', value: dom.MESSAGE_ACTION_ROW_SELECTOR, probe: { state: 'conversation', kind: 'selector' }, use: 'the row of controls under a message; the skin draws a reader’s edit and retract buttons into the row whose clock starts it' },
   { id: 'chat.message-clock', value: dom.MESSAGE_ACTION_ROW_ATTRIBUTE, probe: { state: 'conversation', kind: 'attribute' }, use: 'the same contract as an attribute name: which side the clock of a message’s controls stands on' },
   { id: 'chat.call', value: dom.CHAT_CALL_SELECTOR, probe: { state: 'conversation', kind: 'selector' }, use: 'one tool call row: the estimate prices the call by the tool it runs' },
+  { id: 'chat.call-attribute', value: dom.CHAT_CALL_ID_ATTRIBUTE, probe: { state: 'conversation', kind: 'attribute' }, use: 'the host\'s stable identity for a call row, which survives a view switch remount' },
   { id: 'chat.call-tool', value: dom.CHAT_CALL_TOOL_SELECTOR, probe: { state: 'conversation', kind: 'selector' }, use: 'the host’s tool view inside a call row, which names the tool the call runs' },
   { id: 'chat.call-tool-attribute', value: dom.CHAT_CALL_TOOL_ATTRIBUTE, probe: { state: 'conversation', kind: 'attribute' }, use: 'the same contract as an attribute name: the tool a call row runs' },
   { id: 'chat.think-row', value: dom.THINK_ROW_SELECTOR, probe: { state: 'conversation', kind: 'selector' }, use: 'one thinking row, folded and quoted by its phase' },
@@ -102,7 +103,7 @@ export const HOST_DOM: HostDomEntry[] = [
   { id: 'composer.question-option', value: dom.QUESTION_OPTION_ROW_SELECTOR, probe: { state: 'any', kind: 'none' }, use: 'one option row of a question card: the row the reader picks from, and the button in it that carries the mark of the option taken' },
   { id: 'chat.question-reply', value: dom.QUESTION_REPLY_SELECTOR, probe: { state: 'any', kind: 'none' }, use: 'the settled reply the host mounts for the answer the reader chose, with the question it answers and the answer itself' },
   { id: 'composer.echo', value: dom.SUBMISSION_ECHO_SELECTOR, probe: { state: 'sending', kind: 'selector' }, use: 'the echo bubble mounted the moment a submission goes through; a child of the flow the sodium rewrite buckets its gap rules on (D114)' },
-  { id: 'chat.pending-steering', value: dom.PENDING_STEERING_SELECTOR, probe: { state: 'any', kind: 'none' }, use: 'the bubble a steering message stands as until the turn takes it in, a child of the flow the sodium rewrite buckets its gap rules on (D114); it exists only while the reader steers a live turn, which no lane state does' },
+  { id: 'chat.pending-steering', value: dom.PENDING_STEERING_SELECTOR, probe: { state: 'any', kind: 'none' }, use: 'the bubble a steering message stands as until the turn takes it in, a child of the flow that the sodium rewrite buckets its gap rules on (D114) and the message fold caps like any other reader message; it exists only while the reader steers a live turn, which no lane state does' },
   { id: 'composer.stack', value: dom.COMPOSER_STACK_SELECTOR, probe: { state: 'hero', kind: 'selector' }, use: 'the card with the todo, goal and queue cards stacked above it' },
   { id: 'composer.placeholder', value: dom.COMPOSER_PLACEHOLDER_SELECTOR, probe: { state: 'hero', kind: 'selector' }, use: 'the placeholder the host\u2019s own editor draws inside the draft' },
   { id: 'composer.placeholder-attribute', value: dom.COMPOSER_PLACEHOLDER_SELECTOR, name: dom.COMPOSER_PLACEHOLDER_ATTRIBUTE, probe: { state: 'hero', kind: 'attribute' }, use: 'the field’s own words while the host draws no hint of its own, which the skin reads in place of the node a rebuild has just dropped' },
@@ -138,6 +139,7 @@ export const HOST_DOM: HostDomEntry[] = [
   { id: 'chat.turn-attribute', value: dom.CHAT_TURN_ATTRIBUTE, probe: { state: 'conversation', kind: 'attribute' }, use: 'the turn a chat row belongs to' },
   { id: 'chat.user-row', value: dom.FLOW_KIND_ATTRIBUTE, probe: { state: 'conversation', kind: 'attribute' }, use: 'what a flow row is; `user` marks a settled user row' },
   { id: 'chat.user-kind', value: dom.USER_ROW_KIND, probe: { state: 'conversation', kind: 'value' }, use: 'the kind value of a settled user row, whose arrival stands the stream glide down' },
+  { id: 'chat.steering-kind', value: dom.STEERING_ROW_KIND, probe: { state: 'any', kind: 'none' }, use: 'the kind value of a row holding a message the reader steered into a running turn, which the message fold caps and row-skip keeps laid out like a user row; no lane state steers a message' },
   { id: 'fold.disclosure', value: dom.DISCLOSURE_ROW_SELECTOR, probe: { state: 'conversation', kind: 'selector' }, use: 'a DisclosureRow: the fold glide presses its own body' },
   { id: 'fold.disclosure-header', value: dom.DISCLOSURE_HEADER_SELECTOR, probe: { state: 'any', kind: 'none' }, use: 'the header a host build wraps around a DisclosureRow’s row and its accessory, which the fold glide and the entrance fade step out of to reach the body; the build the CI lane pins writes none, so the page has no form to require, and the reasoningStream scenario holds the thinking row’s door on whichever shape it meets' },
   { id: 'fold.expandable', value: dom.DISCLOSURE_EXPANDABLE_SELECTOR, probe: { state: 'conversation', kind: 'selector' }, use: 'a DisclosureRow with a body to open, which the column layout gives a trailing chevron' },
@@ -258,4 +260,9 @@ export const HOST_DOM: HostDomEntry[] = [
   { id: 'chat.steering-batch', value: dom.CHAT_STEERING_BATCH_SELECTOR, probe: { state: 'any', kind: 'none' }, use: 'the batch of steering messages the host admits under one claim, which the host’s flow rules space apart from the rest of the flow' },
   { id: 'plugins.bar', value: `[${dom.PLUGIN_BAR_ATTRIBUTE}]`, name: dom.PLUGIN_BAR_ATTRIBUTE, probe: { state: 'any', kind: 'none' }, use: 'the plugin manager page’s scroll-linked header bar', owner: 'core' },
   { id: 'plugins.header-measuring', value: dom.PLUGIN_HEADER_MEASURING_SELECTOR, name: dom.PLUGIN_MEASURING_ATTRIBUTE, probe: { state: 'any', kind: 'none' }, use: 'the plugin manager page’s ephemeral out-of-flow header clone while its scroll layout measures resting and compact boxes; counter-scaled under page zoom so getBoundingClientRect() returns CSS pixels rather than viewport pixels (D81)', owner: 'core' },
+  { id: 'shell.slot-item', value: dom.SLOT_ITEM_SELECTOR, name: dom.SLOT_ITEM_ATTRIBUTE, probe: { state: 'any', kind: 'none' }, use: 'the per-registrant display:contents wrapper rendered inside a list slot: unwrapped when reading footer entries or sidebar leading outlets, and excluded when empty', owner: 'core' },
+  { id: 'shell.slot-error', value: dom.SLOT_ERROR_ATTRIBUTE, probe: { state: 'any', kind: 'none' }, use: 'the error-boundary wrapper rendered when a slot registrant throws; excluded from footer mirroring and leading-outlet content checks', owner: 'core' },
+  { id: 'chat.program-call', value: dom.PROGRAM_CALL_SELECTOR, name: dom.PROGRAM_CALL_ATTRIBUTE, probe: { state: 'any', kind: 'none' }, use: 'the header wrapper of a folded program tool call (such as run_code), carrying the wire tool name while its nested source row is unmounted' },
+  { id: 'chat.current-subcall', value: dom.CURRENT_SUBCALL_SELECTOR, probe: { state: 'any', kind: 'none' }, use: 'the inert single-row sub-call preview under a collapsed running program call: skipped by file-row merging and given the column card’s row height' },
+  { id: 'chat.action-ongoing', value: dom.ACTION_ONGOING_SELECTOR, name: dom.ACTION_ONGOING_ATTRIBUTE, probe: { state: 'any', kind: 'none' }, use: 'on a message action button while an asynchronous operation is in progress; keeps the hover-revealed message action row visible' },
 ]

@@ -39,12 +39,17 @@ export interface HostSessionSummary {
   id: string
   /** Whether it runs right now (the mascot's crowd count). */
   running?: boolean
-  /** `subagent` for a child session, which the palette leaves out. */
+  /** `subagent` or `side` for child/side conversations hidden from the main sidebar and search lists. */
   origin?: string
   /** A placeholder the host never prompted. */
   blank?: boolean
   displayTitle: string
   updatedAt: number
+}
+
+/** Whether a session origin belongs to a child or side conversation hidden from the main sidebar and search lists. */
+export function isNonPrimarySessionOrigin(origin: string | undefined): boolean {
+  return origin === 'subagent' || origin === 'side'
 }
 
 /** The workspace list (`workspaces.list`): the workspace rows, and which sessions are archived. */
@@ -138,6 +143,12 @@ export interface HostSlotOptions {
   label?(): string
 }
 
+/** The sidebar's pin list, as its registration's business face hands it out: the unpinned panel ids (held in memory until the host plugin reloads) and the one write. */
+export interface HostSidebarPins {
+  unpinned: HostSnapshotSource<readonly string[]>
+  setPinned(id: string, pinned: boolean): void
+}
+
 /** One registered slot entry: how it was declared, the component the owner renders, and the store it hands out. */
 export interface HostSlotRegistration {
   /** A label is a string or a thunk the owner re-reads on every projection, so it follows the locale. */
@@ -147,11 +158,32 @@ export interface HostSlotRegistration {
   /** The dictionary namespace the owner binds into the entry's `t` prop. */
   locale?: string
   store?: { create(): HostSlotStore }
-  /** The registrant's business face; a session-scoped slot hands it the session id. */
+  /** The registrant's business face; a session-scoped slot hands it the session id, and the sidebar's carries its pin list. */
   inject?(sessionId?: string): Record<string, unknown> & {
-    hooks?: Record<string, unknown>
+    setPinned?: unknown
+    hooks?: Record<string, unknown> & { entryPins?: unknown }
     keyedHooks?: Record<string, unknown>
   }
+}
+
+/** One customizable panel, as the sidebar's More menu hands it to its rows; Plugins is never one. */
+export interface HostPanelActionEntry {
+  id: string
+  label: string
+  pinned: boolean
+  active?: boolean
+}
+
+/** The owner props of a row in the sidebar's More menu (`sidebar.panellist.actions`). */
+export interface HostPanelActionsProps {
+  /** Customizable panels in the sidebar's own order. */
+  entries: readonly HostPanelActionEntry[]
+  /** Open a panel by id; the sidebar does the selecting. */
+  onOpen(id: string): void
+  /** Pin a panel to the sidebar (true) or unpin it (false); the sidebar's own pin list takes the change. */
+  onPinnedChange(id: string, pinned: boolean): void
+  /** Close the More menu. */
+  onDismiss(): void
 }
 
 /** A slot's own store, as far as the palette presses it (the shortcut reference). */
@@ -423,6 +455,13 @@ export interface HostUiWorkspaceService {
   openSession(id: string): void
   /** Start a new session, in `workspaceId` when one is named; the search palette's project row and its new-session action press it. */
   startSession(workspaceId?: string): void
+  /**
+   * Create a session in the picked workspace and bind it. The conversation's
+   * workspace picker calls this while its chip already names the target; absent
+   * on a host that does not expose the picker's navigation, where the switch
+   * guard stands down.
+   */
+  openWorkspace?(workspaceId: string, beforeOpen?: (sessionId: string) => void, options?: { agentPreset?: string }): Promise<void>
 }
 
 /** The shell's `uiConversation`: one session's conversation binding. */
@@ -522,6 +561,8 @@ export interface HostRunningCall extends HostChatBlock {
 /** The `locale` service: a namespace's translate seat, and its raw resolver. */
 export interface HostLocaleService {
   bind(namespace: string): HostText
+  /** Current locale snapshot, carrying the active language code. */
+  getSnapshot?(): { active?: string } | null | undefined
   /** Listen to a language switch; the function it returns stops listening. */
   subscribe?(listener: () => void): () => void
   resolveText?(value: unknown, params?: Record<string, string | number>): unknown

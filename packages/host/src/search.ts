@@ -14,6 +14,7 @@
  */
 
 import { PACKAGE_NAME } from '@dsh-claude-style/contracts/package'
+import { isNonPrimarySessionOrigin } from '@dsh-claude-style/contracts/services'
 import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { readdirSync, statSync, unlinkSync } from 'node:fs'
@@ -239,7 +240,12 @@ function pruneCacheFiles(ctx: DshContext): void {
 export function createSessionSearch(ctx: DshContext) {
   // A session deleted since the last run leaves a cache file nothing reads;
   // trimming before the first fold keeps the directory in step with the store.
-  pruneCacheFiles(ctx)
+  // A cache-directory fault is reported and never aborts route registration (D12).
+  try {
+    pruneCacheFiles(ctx)
+  } catch (error) {
+    ctx.logger?.warn?.(`${PACKAGE_NAME}: search cache prune skipped (${error instanceof Error ? error.message : String(error)})`)
+  }
   /** Session id → its corpus. */
   const cache = new Map<string, CachedSession>()
   const sizes = new Map<string, number>()
@@ -382,7 +388,14 @@ export function createSessionSearch(ctx: DshContext) {
     if (disposed) return
     releaseCorpus(sessionId)
     writtenAt.delete(sessionId)
-    writeJsonDocument(ctx, cacheFile(sessionId), 'session search cache', null)
+    writtenState.delete(sessionId)
+    try {
+      unlinkSync(cacheFile(sessionId))
+    } catch (error) {
+      if ((error as { code?: string } | null)?.code !== 'ENOENT') {
+        ctx.logger?.warn?.(`${PACKAGE_NAME}: session search cache not removed (${error instanceof Error ? error.message : String(error)})`)
+      }
+    }
   }
 
   /** Fold one session's complete log into a corpus. */
@@ -436,7 +449,7 @@ export function createSessionSearch(ctx: DshContext) {
       const snapshots = await persistence.list()
       if (disposed) return
       for (const snapshot of snapshots) {
-        if (snapshot.header.origin === 'subagent') continue
+        if (isNonPrimarySessionOrigin(snapshot.header.origin)) continue
         listing.set(snapshot.header.id, String(snapshot.revision))
       }
       stored = listing
@@ -445,7 +458,7 @@ export function createSessionSearch(ctx: DshContext) {
     if (stored === null) return
     const live = new Map<string, LiveSession>()
     for (const session of sessions.list()) {
-      if (session.header?.origin !== 'subagent') live.set(session.id, session)
+      if (!isNonPrimarySessionOrigin(session.header?.origin)) live.set(session.id, session)
     }
     const wanted = new Map<string, SessionTarget>()
     for (const [id, revision] of stored) {
@@ -522,6 +535,7 @@ export function createSessionSearch(ctx: DshContext) {
     lower.clear()
     lowerChars = 0
     writtenAt.clear()
+    writtenState.clear()
     stored = null
     warming = null
   }

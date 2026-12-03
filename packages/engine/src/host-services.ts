@@ -5,7 +5,7 @@
  */
 
 import type { HostAccountService } from '@dsh-claude-style/contracts/account'
-import type { HostAgentTeamsRemote, HostBundleListAnswer, HostChatTarget, HostConfigFormsService, HostConversationService, HostInventoryAnswer, HostLocaleService, HostModelDirectoriesService, HostPluginBundle, HostServiceLookup, HostSession, HostSessionRenameAnswer, HostSessionsService, HostSessionStatusService, HostShortcutsService, HostSlotOptions, HostSlotsService, HostSnapshotSource, HostUiConversationService, HostUiSessionService, HostUiWorkspaceService, HostWorkspacesService, HostWorkspaceViewStore } from '@dsh-claude-style/contracts/services'
+import type { HostAgentTeamsRemote, HostBundleListAnswer, HostChatTarget, HostConfigFormsService, HostConversationService, HostInventoryAnswer, HostLocaleService, HostModelDirectoriesService, HostPluginBundle, HostServiceLookup, HostSession, HostSessionRenameAnswer, HostSessionsService, HostSessionStatusService, HostShortcutsService, HostSidebarPins, HostSlotOptions, HostSlotsService, HostSnapshotSource, HostUiConversationService, HostUiSessionService, HostUiWorkspaceService, HostWorkspacesService, HostWorkspaceViewStore } from '@dsh-claude-style/contracts/services'
 // The engine's only runtime import from a host npm package: the host process
 // provides it at runtime and the plugin ships no copy (D36).
 import { fileAddressFor } from '@deepseek-ai/dsh-util-workspace-path'
@@ -25,8 +25,8 @@ export function currentSession(ctx: HostContext): HostSession | null {
 
 /** The session the host binds to one id, or null while it binds none. */
 export function sessionById(ctx: HostContext, sessionId: string): HostSession | null {
-  const sessions = ctx.get('sessions') as HostSessionsService | undefined
-  if (sessions === undefined || sessions === null) return null
+  const sessions = hostSessions(ctx)
+  if (sessions === null) return null
   const binding = sessions.binding(sessionId)
   if (binding === undefined || binding === null) return null
   return binding.session === undefined ? null : binding.session
@@ -37,7 +37,7 @@ export function sessionById(ctx: HostContext, sessionId: string): HostSession | 
  */
 export function findChatTarget(ctx: HostContext, sessionId: string): HostChatTarget | null {
   const conversation = ctx.get('uiConversation') as HostUiConversationService | undefined
-  const sessions = ctx.get('sessions') as HostSessionsService | undefined
+  const sessions = hostSessions(ctx)
   if (!conversation || !sessions?.binding(sessionId)) return null
   return conversation.binding(sessionId).target('chat') ?? null
 }
@@ -128,6 +128,24 @@ export function registerSlotEntries(ctx: HostContext, entries: readonly SlotEntr
   })
 }
 
+/**
+ * The sidebar's pin list, read from the face its own registration injects: the
+ * host keeps no service for it, and the list lives in the sidebar plugin's
+ * memory, so the registration is the one seat that hands it out. The unpinned
+ * source keeps its identity for as long as the sidebar plugin stands, which is
+ * how a reload of that plugin shows. Null while no sidebar registers.
+ */
+export function hostSidebarPins(slots: HostSlotsService): HostSidebarPins | null {
+  for (const entry of slots.entries('sidebar')) {
+    if (typeof entry.inject !== 'function') continue
+    const face = entry.inject()
+    const unpinned = face.hooks?.entryPins as HostSidebarPins['unpinned'] | undefined
+    const setPinned = face.setPinned as HostSidebarPins['setPinned'] | undefined
+    if (unpinned !== undefined && typeof setPinned === 'function') return { unpinned, setPinned }
+  }
+  return null
+}
+
 /** The Agent Teams service behind the remote; null where the host mounts no team mode. */
 export function hostRemoteAgentTeams(lookup: HostServiceLookup | null | undefined): HostAgentTeamsRemote | null {
   return lookup?.get('remote.agentTeams') as HostAgentTeamsRemote | undefined ?? null
@@ -177,6 +195,16 @@ const WORKSPACE_VIEW_SLOT = 'sidebar.workspaces'
  * registry object, so an entry goes with the registry it was read from.
  */
 const workspaceViews = new WeakMap<HostSlotsService, HostWorkspaceViewStore | null>()
+/** Active slot subscriptions invalidating `workspaceViews`, released when the generation ends. */
+const workspaceViewStops = new Set<() => void>()
+
+/** Drop every slot subscription opened by `hostWorkspaceView` when the generation tears down (D12). */
+export function closeHostServices() {
+  for (const stop of [...workspaceViewStops]) {
+    workspaceViewStops.delete(stop)
+    try { stop() } catch (error) { reportError(error) }
+  }
+}
 
 /** Walk the browser's registration for its store; null when that shape is absent. */
 function findWorkspaceView(slots: HostSlotsService): HostWorkspaceViewStore | null {
@@ -206,10 +234,13 @@ export function hostWorkspaceView(lookup: HostContext | null | undefined): HostW
   const view = findWorkspaceView(slots)
   if (typeof slots.subscribe === 'function') {
     workspaceViews.set(slots, view)
-    const stop = slots.subscribe(WORKSPACE_VIEW_SLOT, () => {
+    const release = () => {
       workspaceViews.delete(slots)
+      workspaceViewStops.delete(release)
       stop()
-    })
+    }
+    const stop = slots.subscribe(WORKSPACE_VIEW_SLOT, release)
+    workspaceViewStops.add(release)
   }
   return view
 }

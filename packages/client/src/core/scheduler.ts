@@ -1,7 +1,7 @@
 import { installScheduler as installEngineScheduler } from '@dsh-claude-style/engine/scheduler'
 import type { FeatureHandle, SchedulerCalls } from '@dsh-claude-style/engine/scheduler'
 import { onUsernameLoaded } from '../shared/identity'
-import { onModelCopyLoaded } from '../features/model/model-copy'
+import { onModelCopyLoaded } from '../shared/model-copy'
 import { loadPrefs, refreshMotionAttribute, subscribePrefs } from './prefs'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import type { FooterHandle } from '../features/account/account-footer'
@@ -36,10 +36,12 @@ export interface Handles {
   footer: FooterHandle
   ban: BanHandle
   workspace: FeatureHandle
+  workspaceSwitch: FeatureHandle
   search: FeatureHandle
   sidebarPeek: FeatureHandle
   sidebarStatus: FeatureHandle
   sessionActions: FeatureHandle
+  sidebarEntries: FeatureHandle
   turnNav: FeatureHandle
   chatFollow: FeatureHandle
   chatFold: ChatFoldHandle
@@ -58,6 +60,7 @@ export interface Handles {
   sessionPanel: FeatureHandle
   bottomPanelFit: FeatureHandle
   rowSkip: FeatureHandle
+  tableScrollShadow: FeatureHandle
   sessionTitle: FeatureHandle
   settingsNav: FeatureHandle
   soundCues: FeatureHandle

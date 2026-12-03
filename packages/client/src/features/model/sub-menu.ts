@@ -1,9 +1,9 @@
 import { buildElement } from '@dsh-claude-style/engine/dom'
 import { copy } from './copy'
-import { modelGroupName } from './provider-name'
+import { modelGroupName } from '../../shared/provider-name'
 import { modelComparator } from './rows'
 import { motionEaseAt, motionMs, motionValue } from '../../shared/motion'
-import { releaseCardHeight, travelCardHeight } from '../../shared/card-resize'
+import { releaseCardHeight, travelCardHeight } from './card-resize'
 import { motionReduced } from '../../core/prefs'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { CARET_FIELD_ATTR } from '../../constants'
@@ -51,6 +51,8 @@ export interface ModelSubMenuOptions {
   current(): { group: HostModelGroup, model: HostModelEntry } | null
   /** What the rows depend on besides the query and the language. */
   signature(): string
+  /** The rows this paint built are in place: the picker hands its label cells over. */
+  onPaint?: () => void
 }
 
 /**
@@ -167,6 +169,7 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
       body.appendChild(buildElement('div', 'dsh-claude-popover-status', query === '' ? copy('empty') : copy('searchEmpty')))
     }
     if (card !== null && before > 0) resizeThrough(card, before)
+    if (options.onPaint !== undefined) options.onPaint()
   }
 
   /**

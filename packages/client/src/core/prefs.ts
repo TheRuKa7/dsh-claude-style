@@ -1,11 +1,12 @@
 import { writeBodyProperty } from '@dsh-claude-style/engine/body-properties'
-import { BACKGROUND_OPACITY_ATTR, BACKGROUND_OPACITY_MAX, BACKGROUND_OPACITY_VAR, BRAND_ATTR, BRAND_DEEPSEEK, COMPOSER_ATTR, COMPOSER_GAP_ATTR, COMPOSER_GAP_THEME, CONTEXT_DISPLAY_ATTR, CONTEXT_NUMBERS_ATTR, EFFORT_ACCENT_ATTR, FOOTER_ATTR, INTERFACE_FONT_SIZE_ATTR, INTERFACE_FONT_SIZE_VAR, MASCOT_ATTR, MASCOT_BRAND, MASCOT_CRAB, MASCOT_DEEPY, MOTION_ATTR, MOTION_FULL, MOTION_REDUCED, ONGOING_INDICATOR_ATTR, ONGOING_SIDE_ATTR, PAGE_ZOOM_ATTR, PAGE_ZOOM_VAR, PACKAGE_NAME, PALETTE_ATTR, PALETTE_CARD_ATTR, SEARCH_STYLE_ATTR, SETTINGS_ENTRY_FALLBACK, SIDEBAR_BRAND_ATTR, SIDEBAR_LAYOUT_ATTR, STATS_POSITION_ATTR, STATUS_MOTION_ATTR, TYPEFACE_ATTR } from '../constants'
+import { BACKGROUND_OPACITY_ATTR, BACKGROUND_OPACITY_MAX, BACKGROUND_OPACITY_VAR, BRAND_ATTR, BRAND_DEEPSEEK, COMPOSER_ATTR, COMPOSER_GAP_ATTR, COMPOSER_GAP_THEME, CONTEXT_DISPLAY_ATTR, CONTEXT_NUMBERS_ATTR, EFFORT_ACCENT_ATTR, FOOTER_ATTR, INTERFACE_FONT_SIZE_ATTR, INTERFACE_FONT_SIZE_VAR, MASCOT_ATTR, MASCOT_BRAND, MASCOT_CRAB, MASCOT_DEEPY, MOTION_ATTR, MOTION_FULL, MOTION_REDUCED, ONGOING_INDICATOR_ATTR, ONGOING_SIDE_ATTR, PAGE_ZOOM_ATTR, PAGE_ZOOM_VAR, PACKAGE_NAME, PALETTE_ATTR, PALETTE_CARD_ATTR, SEARCH_STYLE_ATTR, SETTINGS_ENTRY_FALLBACK, SIDEBAR_BRAND_ATTR, SIDEBAR_LAYOUT_ATTR, STATS_POSITION_ATTR, STATUS_MOTION_ATTR, TURN_NAV_POSITION_ATTR, TYPEFACE_ATTR } from '../constants'
 import { backgroundOpacityOf, projectBackgroundOpacity } from '../shared/background-opacity'
 import { interfaceFontSizeOf, projectInterfaceFontSize } from '../shared/interface-font-size'
 import { pageZoomOf, pageZoomText, projectPageZoomFactor } from '../shared/page-zoom'
 import { clearCustomTypefaces, projectCustomTypefaces } from '../shared/typeface'
 import type { PrefKey, Prefs } from '../constants'
 import type { HostContext } from '@dsh-claude-style/engine/host'
+import { APPEARANCE_OVERLAY_KEYS, APPEARANCE_RECORD_KEYS } from '@dsh-claude-style/contracts/appearance-overlays'
 import { clampPrefs, migrationWriteBack, PALETTE_PRESETS } from '@dsh-claude-style/contracts/prefs'
 import { parsePaletteScheme } from '@dsh-claude-style/contracts/palette-schemes'
 import { parseBrandingPreset } from '@dsh-claude-style/contracts/branding-presets'
@@ -17,7 +18,7 @@ import { paletteCardOf } from '../shared/palette-scheme'
 import { clearDocumentMarks, installDocumentMarks, mirrorDocumentMarks } from './root-mirror'
 
 /** Record fields whose UI edits always use the overlay, independent of their storage layer. */
-const RECORD_FIELDS = new Set<PrefKey>(['paletteSchemes', 'paletteColors', 'brandingPresets', 'brandingPreset'])
+const RECORD_FIELDS = new Set<PrefKey>(APPEARANCE_RECORD_KEYS)
 
 /** Defaults hold until the host form answers; the shared table clamps stored values (D73, D75). */
 export let prefs = clampPrefs({})
@@ -35,14 +36,38 @@ const binding = createSettingsBinding({
   },
 })
 
+/** Re-adopt preferences after the overlay loads or saves, using the form snapshot when ready (D75). */
+function syncOverlayPrefs() {
+  if (readFromForm) loadPrefs()
+  else adoptPrefs(clampPrefs({ ...readPrefs(), ...readAppearanceOverlay() }))
+}
+
+/** Unsubscribes the overlay reload listener owned by the active generation. */
+let offOverlayLoaded: (() => void) | null = null
+
 /** Bind the official settings form (engine/src/settings-binding.ts); true once a form is bound. */
 export function adoptSettingsForm(ctx: HostContext) {
+  if (offOverlayLoaded === null) offOverlayLoaded = onAppearanceOverlayLoaded(syncOverlayPrefs)
   return binding.adopt(ctx)
 }
 
-/** Release the form and directory subscriptions the binding opened. */
+/** Start reading the overlay at plugin start, before the host settings form arrives (D75). */
+export function armOverlayEarly() {
+  loadAppearanceOverlay()
+}
+
+/** Release the form and overlay subscriptions and reset per-generation state (D12). */
 export function disposePrefsBinding() {
   binding.dispose()
+  if (offOverlayLoaded !== null) {
+    offOverlayLoaded()
+    offOverlayLoaded = null
+  }
+  prefs = clampPrefs({})
+  readFromForm = false
+  footerTakeoverRetired = false
+  composerRestyleRetired = false
+  migrationWritten = false
 }
 
 /** Read the preferences from the form, once it carries values. */
@@ -119,6 +144,7 @@ const MIRRORS = [
   { key: 'composerBottomGap', attr: COMPOSER_GAP_ATTR, value: (prefs: Prefs) => prefs.composerBottomGap === COMPOSER_GAP_THEME ? false : prefs.composerBottomGap },
   { key: 'effortAccent', attr: EFFORT_ACCENT_ATTR, value: (prefs: Prefs) => prefs.effortAccent },
   { key: 'statusMotion', attr: STATUS_MOTION_ATTR, value: (prefs: Prefs) => prefs.statusMotion },
+  { key: 'turnNavPosition', attr: TURN_NAV_POSITION_ATTR, value: (prefs: Prefs) => prefs.turnNavPosition },
   // The page's scale is this attribute alone; the sheet's `zoom` reads it
   // through the property `projectPageZoomFactor` projects from it, written
   // right after the mirrors below. At 100% the attribute is taken off, and the
@@ -311,7 +337,7 @@ export function preferenceWritePatch(patch: Partial<Prefs>, locked: ReadonlySet<
   return out
 }
 
-const OVERLAY_FIELDS = new Set<PrefKey>(['paletteSchemeOverrides', 'paletteSchemeDeleted', 'paletteColorsOverride', 'brandingPresetOverrides', 'brandingPresetDeleted', 'brandingPresetOverride'])
+const OVERLAY_FIELDS = new Set<PrefKey>(APPEARANCE_OVERLAY_KEYS)
 
 export function savePrefs(patch: Partial<Prefs>): Promise<Prefs | null> {
   const write = preferenceWritePatch(patch)
@@ -323,10 +349,9 @@ export function savePrefs(patch: Partial<Prefs>): Promise<Prefs | null> {
   }
   const overlayWrite = Object.keys(overlay).length > 0 ? writeAppearanceOverlay(overlay) : Promise.resolve(null)
   const formWrite = Object.keys(form).length > 0 ? binding.save(form) : Promise.resolve(true)
-  return Promise.all([overlayWrite, formWrite]).then(([, accepted]) => {
-    loadPrefs()
+  return Promise.all([overlayWrite, formWrite]).then(([overlaySaved, accepted]) => {
+    if (overlaySaved !== null) syncOverlayPrefs()
+    else loadPrefs()
     return accepted === null || accepted === false ? null : prefs
   })
 }
-
-onAppearanceOverlayLoaded(() => { loadPrefs() })

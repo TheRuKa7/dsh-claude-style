@@ -3,6 +3,7 @@
   "surface": [
     { "id": "width-handle.rest", "attribute": "data-dsh-claude-handle-rest", "feature": "width-handle", "sees": "the conversation width handle whose bar is up because the pointer has rested on it" },
     { "id": "model.release-tag", "selector": ".dsh-claude-model-tag", "feature": "model", "sees": "the secondary model release tag, which yields before the model identity in tight toolbars" },
+    { "id": "model.combine", "selector": ".dsh-claude-model-combine", "feature": "model", "sees": "the vendor lockup on a model row, which stays beside the words a plugin contributes through the host label slot" },
     { "id": "composer.frame", "attribute": "data-dsh-claude-composer-frame", "feature": "composer", "sees": "the structurally verified main native phase frame owned by the active composer; only its active phase clips accidental outer scrolling while the inner transcript keeps its native scroll" },
     { "id": "composer.responsive-toolbar", "attribute": "data-dsh-claude-composer-toolbar", "feature": "composer", "sees": "the actual composer toolbar whose measured height anchors send and stop controls" },
     { "id": "composer.responsive-layout", "attribute": "data-dsh-claude-composer-layout", "feature": "composer", "sees": "the input card choosing a wide, compact or stacked toolbar from its own width" },
@@ -202,6 +203,15 @@
     { "id": "typeface.reset", "selector": ".dsh-claude-typeface-card-reset", "feature": "settings", "sees": "the icon-only refresh button resetting a customized typography role back to its preset default" },
     { "id": "skin.font-prose", "selector": "body", "property": "--dsh-claude-font-prose", "feature": "core", "sees": "the prose font-family custom property projected onto body when the user customizes prose fonts" },
     { "id": "skin.font-serif", "selector": "body", "property": "--dsh-claude-font-serif", "feature": "core", "sees": "the display serif font-family custom property projected alongside prose custom fonts" },
-    { "id": "skin.font-code", "selector": "body", "property": "--dsh-claude-font-code", "feature": "core", "sees": "the code font-family custom property projected onto body when the user customizes code fonts" }
+    { "id": "skin.font-code", "selector": "body", "property": "--dsh-claude-font-code", "feature": "core", "sees": "the code font-family custom property projected onto body when the user customizes code fonts" },
+    { "id": "turn-nav.position", "attribute": "data-dsh-claude-turn-nav-position", "feature": "turn-nav", "sees": "where the conversation navigator's rail stands: top left, left center, or right center" },
+    { "id": "turn-nav.rail", "selector": ".dsh-claude-turn-rail", "feature": "turn-nav", "sees": "the skin's turn rail along the chosen conversation edge" },
+    { "id": "turn-nav.rail-mark", "selector": ".dsh-claude-turn-rail-mark", "feature": "turn-nav", "sees": "one turn mark on the skin's turn rail" },
+    { "id": "turn-nav.card", "selector": ".dsh-claude-turn-nav", "feature": "turn-nav", "sees": "the floating turn list opened over the turn rail" },
+    { "id": "turn-nav.list", "selector": ".dsh-claude-turn-nav-list", "feature": "turn-nav", "sees": "the scrolling list of turns inside the turn navigator card" },
+    { "id": "turn-nav.row", "selector": ".dsh-claude-turn-nav-row", "feature": "turn-nav", "sees": "one turn row inside the turn navigator card" },
+    { "id": "turn-nav.dash", "selector": ".dsh-claude-turn-nav-dash", "feature": "turn-nav", "sees": "the dash mark inside a turn row, aligned over its rail mark" },
+    { "id": "turn-nav.text", "selector": ".dsh-claude-turn-nav-text", "feature": "turn-nav", "sees": "the turn prompt label beside the dash inside a turn row" },
+    { "id": "turn-nav.current", "attribute": "data-current", "feature": "turn-nav", "sees": "the active mark and row matching the current reading position" }
   ]
 }

@@ -478,6 +478,7 @@ export function installParts(next: PartsVocabulary, onMarked?: () => void) {
   SKIP_SELECTOR = partRegions(next).flatMap((region) => region.skip === undefined ? [] : [region.skip]).join(', ')
   HOLD_STATES = holdRelations(next).map((spec) => ({ spec, held: new Map() }))
   HELD_IN.clear()
+  HOLD_COUNTS.clear()
   HELD_SELECTOR = holdRelations(next).map((relation) => relation.held).join(', ')
   NOTABLE_SELECTOR = [ANCHOR_SELECTOR, SKIP_SELECTOR, HELD_SELECTOR].filter((selector) => selector !== '').join(', ')
   HOLD_ATTRIBUTES = new Set(holdRelations(next).flatMap((relation) => relation.attributes))
@@ -499,7 +500,7 @@ export function installParts(next: PartsVocabulary, onMarked?: () => void) {
     // relations' own attributes are watched too: the node they belong to can
     // take one after it was mounted, and the mark answers what the subtree
     // holds from there on.
-    attributeFilter: ['class', next.regions.account, next.regions.hero, ...HOLD_ATTRIBUTES],
+    attributeFilter: ['class', next.regions.account, next.regions.hero, next.regions.more, ...HOLD_ATTRIBUTES],
     skipQuiet: true,
     // The class names this pass reports are what the sheet is finished with,
     // and the hold marks it writes are what the sheet draws the frame with: the

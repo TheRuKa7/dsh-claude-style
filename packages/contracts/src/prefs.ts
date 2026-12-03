@@ -2,10 +2,13 @@
  * Shared preference declarations (D73): values, defaults, limits and legacy shapes.
  * Browser types and host Config derive from this table; settings rows follow it too (D76).
  */
-import { OFFICIAL_MODEL_GROUP } from './services'
-import { PALETTE_SCHEME_CUSTOM, PALETTE_SCHEME_ENTRY_MAX, PALETTE_SCHEME_FOLLOW, PALETTE_SCHEME_ID_MAX, PALETTE_SCHEME_LIMIT, carryClassicInlineCode, carryCustomPalette, findPaletteScheme, normalizePaletteSchemes, parsePaletteScheme } from './palette-schemes'
-import { CURRENCIES, CURRENCY_CNY } from './prices'
-import { BRAND_INK_ORIGINAL, BRAND_INKS, BRANDING_PRESET_ENTRY_MAX, BRANDING_PRESET_ID_MAX, BRANDING_PRESET_LIMIT, brandingVendorOf, findBrandingPreset, normalizeBrandingPresets, parseBrandingPreset } from './branding-presets'
+import { PANEL_ID_MAX, PLUGINS_PANEL_ID, SIDEBAR_HIDDEN_MAX, STRUCTURED_RECORD_LIST_KEYS } from '@dsh-claude-style/contracts/appearance-overlays'
+import { PACKAGE_NAME } from '@dsh-claude-style/contracts/package'
+import { HEX_COLOR_RE, mergeRecordOverlay } from '@dsh-claude-style/contracts/records'
+import { OFFICIAL_MODEL_GROUP } from '@dsh-claude-style/contracts/services'
+import { PALETTE_SCHEME_CUSTOM, PALETTE_SCHEME_ENTRY_MAX, PALETTE_SCHEME_FOLLOW, PALETTE_SCHEME_ID_MAX, PALETTE_SCHEME_LIMIT, carryClassicInlineCode, carryCustomPalette, findPaletteScheme, normalizePaletteSchemes, parsePaletteScheme } from '@dsh-claude-style/contracts/palette-schemes'
+import { CURRENCIES, CURRENCY_CNY } from '@dsh-claude-style/contracts/prices'
+import { BRAND_INK_ORIGINAL, BRAND_INKS, BRANDING_PRESET_ENTRY_MAX, BRANDING_PRESET_ID_MAX, BRANDING_PRESET_LIMIT, brandingVendorOf, findBrandingPreset, normalizeBrandingPresets, parseBrandingPreset } from '@dsh-claude-style/contracts/branding-presets'
 import {
   CONTEXT_RAMP_CLASSIC,
   CONTEXT_RAMP_ENTRY_MAX,
@@ -14,15 +17,15 @@ import {
   CONTEXT_RAMP_MODE_CUSTOM,
   CONTEXT_RAMP_MODE_DEFAULT,
   normalizeContextRamp,
-} from './context-ramp'
+} from '@dsh-claude-style/contracts/context-ramp'
 export {
   CONTEXT_RAMP_MODES,
   CONTEXT_RAMP_MODE_CLASSIC,
   CONTEXT_RAMP_MODE_CUSTOM,
   CONTEXT_RAMP_MODE_DEFAULT,
-} from './context-ramp'
-import { SOUND_LEVELS, SOUND_LEVEL_OFF } from './sound'
-import { clampFontStack, FONT_NAME_MAX, FONT_STACK_MAX } from './typeface'
+} from '@dsh-claude-style/contracts/context-ramp'
+import { SOUND_LEVELS, SOUND_LEVEL_OFF } from '@dsh-claude-style/contracts/sound'
+import { clampFontStack, FONT_NAME_MAX, FONT_STACK_MAX } from '@dsh-claude-style/contracts/typeface'
 
 /* ---------- the value vocabulary ---------- */
 
@@ -62,7 +65,7 @@ export const INLINE_CODE_COLOR_PALETTE = 'palette'
 export const INLINE_CODE_COLOR_CLASSIC = 'classic'
 export const INLINE_CODE_COLORS = [INLINE_CODE_COLOR_PALETTE, INLINE_CODE_COLOR_CLASSIC] as const
 
-export { BRAND_INK_ACCENT, BRAND_INK_ORIGINAL, BRAND_INK_TEXT, BRAND_INKS } from './branding-presets'
+export { BRAND_INK_ACCENT, BRAND_INK_ORIGINAL, BRAND_INK_TEXT, BRAND_INKS } from '@dsh-claude-style/contracts/branding-presets'
 /** Longest accepted brand name. */
 export const BRAND_NAME_MAX = 40
 
@@ -145,6 +148,12 @@ export const ONGOING_INDICATORS = [ONGOING_INDICATOR_BREATHE, ONGOING_INDICATOR_
 export const ONGOING_SIDE_LEFT = 'left'
 export const ONGOING_SIDE_RIGHT = 'right'
 export const ONGOING_SIDES = [ONGOING_SIDE_LEFT, ONGOING_SIDE_RIGHT] as const
+
+/** Where the conversation navigator's rail stands: top left (default), vertically centred on the left edge, or vertically centred on the right edge. */
+export const TURN_NAV_POSITION_LEFT_TOP = 'left-top'
+export const TURN_NAV_POSITION_LEFT_CENTER = 'left-center'
+export const TURN_NAV_POSITION_RIGHT_CENTER = 'right-center'
+export const TURN_NAV_POSITIONS = [TURN_NAV_POSITION_LEFT_TOP, TURN_NAV_POSITION_LEFT_CENTER, TURN_NAV_POSITION_RIGHT_CENTER] as const
 
 /** The chat area's animation switch: on plays the ported set (features/chat-*), off leaves the area to the host. */
 export const CHAT_ANIMATIONS_OFF = 'off'
@@ -240,6 +249,8 @@ export const USERNAME_MAX = 64
 /** Most quick-provider ids kept, and the longest id accepted. */
 export const QUICK_PROVIDERS_MAX = 64
 export const PROVIDER_ID_MAX = 128
+/** Hidden-panel limits; Plugins is host-pinned and must never be stored as hidden. */
+export { PANEL_ID_MAX, PLUGINS_PANEL_ID, SIDEBAR_HIDDEN_MAX } from '@dsh-claude-style/contracts/appearance-overlays'
 /** Custom-price storage limits; decimal text avoids losing entered digits to floats. */
 export const PRICE_ROWS_MAX = 32
 
@@ -336,6 +347,8 @@ export const PREFS = {
   /** Off restores the host model seat so third-party effort controls remain reachable. */
   effortSlider: { type: 'boolean', default: true },
   modelDescriptions: { type: 'boolean', default: true },
+  /** Whether provider groups start folded in the rebuilt model picker. */
+  modelGroupsFolded: { type: 'boolean', default: false },
   /** Whether the reasoning-effort trigger takes its colour from the rung in force (features/effort/effort-picker.css). */
   effortAccent: { type: 'boolean', default: true },
   peakrate: { type: 'boolean', default: true },
@@ -412,6 +425,10 @@ export const PREFS = {
   searchStyle: { type: 'choice', values: SEARCH_STYLES, default: SEARCH_STYLE_STANDALONE },
   /** Whether resting the pointer on the collapsed sidebar's toggle or the window's left edge opens the sidebar over the page. */
   sidebarPeek: { type: 'boolean', default: true },
+  /** Whether the panel list carries the More menu's hidden entries and its Edit sidebar dialog. */
+  sidebarEntries: { type: 'boolean', default: true },
+  /** The panel ids that dialog took off the list; they stay reachable from More. */
+  sidebarHidden: { type: 'list', default: [], max: SIDEBAR_HIDDEN_MAX, entryMax: PANEL_ID_MAX, drop: [PLUGINS_PANEL_ID] },
   sidebarLayout: { type: 'choice', values: SIDEBAR_LAYOUTS, default: SIDEBAR_LAYOUT_RELAXED },
   ongoingIndicator: { type: 'choice', values: ONGOING_INDICATORS, default: ONGOING_INDICATOR_BREATHE },
   /** Leading uses the host slot; trailing leaves that slot available for third-party marks. */
@@ -437,6 +454,8 @@ export const PREFS = {
   reasoningDisplay: { type: 'choice', values: REASONING_DISPLAYS, default: REASONING_DISPLAY_STEPPED },
   /** Moves the reading position when an answer starts; default off because this is unsolicited movement. */
   answerAnchor: { type: 'boolean', default: false },
+  /** Where the conversation navigator's rail stands along the conversation edges. */
+  turnNavPosition: { type: 'choice', values: TURN_NAV_POSITIONS, default: TURN_NAV_POSITION_LEFT_TOP },
   caretMotion: { type: 'choice', values: CARET_MOTIONS, default: CARET_MOTION_TYPING },
   messageEnter: { type: 'choice', values: MESSAGE_ENTER_MODES, default: MESSAGE_ENTER_FLIGHT },
   processRows: { type: 'choice', values: PROCESS_ROWS_LAYOUTS, default: PROCESS_ROWS_FLAT },
@@ -465,9 +484,6 @@ export const PREF_DEFAULTS = Object.freeze(Object.fromEntries(
   Object.entries(PREFS).map(([key, spec]) => [key, spec.default]),
 )) as unknown as Prefs
 
-/** A `#rrggbb` colour, which is all the custom accent accepts. */
-const COLOR_RE = /^#[0-9a-f]{6}$/i
-
 /** Only declared string/boolean legacy values map; own-key checks exclude `toString` inheritance traps. */
 function legacyValue(spec: PrefSpec, raw: unknown): unknown {
   if (spec.legacy === undefined || (typeof raw !== 'string' && typeof raw !== 'boolean')) return undefined
@@ -483,9 +499,9 @@ function clampPref(spec: PrefSpec, raw: unknown): unknown {
     case 'choice': return typeof raw === 'string' && spec.values.includes(raw) ? raw : spec.default
     // The second trim keeps a cut that lands after a run of spaces from leaving them at the end.
     case 'text': return typeof raw === 'string' ? raw.trim().slice(0, spec.max).trim() : spec.default
-    case 'color': return typeof raw === 'string' && COLOR_RE.test(raw) ? raw.toLowerCase() : spec.default
+    case 'color': return typeof raw === 'string' && HEX_COLOR_RE.test(raw) ? raw.toLowerCase() : spec.default
     case 'list': {
-      if (!Array.isArray(raw)) return spec.default
+      if (!Array.isArray(raw)) return [...spec.default]
       const out: string[] = []
       for (let i = 0; i < raw.length && out.length < spec.max; i++) {
         const entry = raw[i]
@@ -503,7 +519,7 @@ export function clampPrefs(value: unknown): Prefs {
   const section: Record<string, unknown> = value !== null && typeof value === 'object' ? { ...value as Record<string, unknown> } : {}
   // Structured YAML records enter the same canonical store as UI writes. One
   // unserializable entry is isolated here and dropped by the list clamp.
-  for (const key of ['paletteSchemes', 'paletteSchemeOverrides', 'brandingPresets', 'brandingPresetOverrides'] as const) {
+  for (const key of STRUCTURED_RECORD_LIST_KEYS) {
     const list = section[key]
     if (!Array.isArray(list)) continue
     section[key] = list.map(entry => {
@@ -514,7 +530,10 @@ export function clampPrefs(value: unknown): Prefs {
     })
   }
   const out: Record<string, unknown> = {}
-  for (const [key, spec] of Object.entries(PREFS) as [PrefKey, PrefSpec][]) out[key] = clampPref(spec, section[key])
+  for (const [key, spec] of Object.entries(PREFS) as [PrefKey, PrefSpec][]) {
+    if (key === 'fontProse' || key === 'fontUi' || key === 'fontCode') continue
+    out[key] = clampPref(spec, section[key])
+  }
   out.fontProse = clampFontStack(section.fontProse)
   out.fontUi = clampFontStack(section.fontUi)
   out.fontCode = clampFontStack(section.fontCode)
@@ -550,10 +569,7 @@ export function migrationWriteBack(value: unknown): Partial<Prefs> | null {
   const clamped = clampPrefs(section)
   const patch: Record<string, unknown> = {}
   for (const [key, spec] of Object.entries(PREFS) as [PrefKey, PrefSpec][]) {
-    const raw = section[key]
-    if (spec.legacy !== undefined && (typeof raw === 'string' || typeof raw === 'boolean') && Object.hasOwn(spec.legacy, String(raw))) {
-      patch[key] = clamped[key]
-    }
+    if (legacyValue(spec, section[key]) !== undefined) patch[key] = clamped[key]
   }
   if (section.contextDisplay === CONTEXT_DISPLAY_RING_BAND_LEGACY && section.contextRampMode === undefined) {
     patch.contextRampMode = clamped.contextRampMode
@@ -593,13 +609,9 @@ function carryPaletteSchemes(out: Record<string, unknown>) {
     records = carryClassicInlineCode(records, 'claude', presets)
     out.inlineCodeColor = INLINE_CODE_COLOR_PALETTE
   }
-  const overridden = normalizePaletteSchemes(out.paletteSchemeOverrides as string[], presets).entries
-  const overriddenIds = new Set(overridden.map(text => parsePaletteScheme(text, presets).id))
-  const deleted = new Set(out.paletteSchemeDeleted as string[])
-  records = [...overridden, ...records.filter(text => {
-    const id = parsePaletteScheme(text, presets).id
-    return !overriddenIds.has(id) && !deleted.has(id)
-  })]
+  const overridden = normalizePaletteSchemes(out.paletteSchemeOverrides as string[], presets)
+  problems.push(...overridden.problems)
+  records = mergeRecordOverlay(records, overridden.entries, out.paletteSchemeDeleted as string[], text => parsePaletteScheme(text, presets).id)
   out.paletteSchemes = records.slice(0, PALETTE_SCHEME_LIMIT)
   const selected = (out.paletteColorsOverride || out.paletteColors) as string
   out.paletteColors = selected
@@ -607,19 +619,15 @@ function carryPaletteSchemes(out: Record<string, unknown>) {
     problems.push(`the selected palette scheme "${selected}" is not among the records; following the brand`)
     out.paletteColors = PALETTE_COLORING_BRAND
   }
-  for (const problem of problems) console.error(`dsh-claude-style: ${problem}`)
+  for (const problem of problems) console.error(`${PACKAGE_NAME}: ${problem}`)
 }
 
 /** Named logo records and their independent selection; invalid entries do not remove valid ones. */
 function carryBrandingPresets(out: Record<string, unknown>) {
   const { entries, problems } = normalizeBrandingPresets(out.brandingPresets as string[])
-  const overridden = normalizeBrandingPresets(out.brandingPresetOverrides as string[]).entries
-  const overriddenIds = new Set(overridden.map(text => parseBrandingPreset(text).id))
-  const deleted = new Set(out.brandingPresetDeleted as string[])
-  const merged = [...overridden, ...entries.filter(text => {
-    const id = parseBrandingPreset(text).id
-    return !overriddenIds.has(id) && !deleted.has(id)
-  })]
+  const overridden = normalizeBrandingPresets(out.brandingPresetOverrides as string[])
+  problems.push(...overridden.problems)
+  const merged = mergeRecordOverlay(entries, overridden.entries, out.brandingPresetDeleted as string[], text => parseBrandingPreset(text).id)
   out.brandingPresets = merged.slice(0, BRANDING_PRESET_LIMIT)
   const selected = (out.brandingPresetOverride || out.brandingPreset) as string
   out.brandingPreset = selected
@@ -627,5 +635,5 @@ function carryBrandingPresets(out: Record<string, unknown>) {
     problems.push(`the selected branding preset "${selected}" is neither a record nor a built-in preset; following the theme style`)
     out.brandingPreset = ''
   }
-  for (const problem of problems) console.error(`dsh-claude-style: ${problem}`)
+  for (const problem of problems) console.error(`${PACKAGE_NAME}: ${problem}`)
 }

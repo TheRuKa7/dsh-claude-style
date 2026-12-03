@@ -1,3 +1,5 @@
+import { REWIND_PEER_PACKAGE } from '@dsh-claude-style/contracts/session-rewind'
+
 /**
  * Host-owned DOM contract (D3); hashed class names and localized text are excluded.
  * Every literal needs a packages/contracts/src/table.ts entry, enforced by the build.
@@ -26,7 +28,8 @@ export const TURN_PROCESS_MEMBER_ATTRIBUTE = 'data-turn-process-member'
  * One tool call's row. It lives inside the assistant block, so it does not
  * have to arrive as a new flow block of its own.
  */
-export const CHAT_CALL_SELECTOR = '[data-chat-call-id]'
+export const CHAT_CALL_ID_ATTRIBUTE = 'data-chat-call-id'
+export const CHAT_CALL_SELECTOR = `[${CHAT_CALL_ID_ATTRIBUTE}]`
 /**
  * The tool a call row runs, on the tool view the host renders inside that row.
  * Its name is what the statistics' estimate prices the call's own output by.
@@ -34,6 +37,20 @@ export const CHAT_CALL_SELECTOR = '[data-chat-call-id]'
 export const CHAT_CALL_TOOL_SELECTOR = '[data-tool]'
 /** The same contract as an attribute name: the tool a call row runs. */
 export const CHAT_CALL_TOOL_ATTRIBUTE = 'data-tool'
+/**
+ * A program-tool call's header wrapper (`run_code` / `cua_run_code`): while folded
+ * it stands in for the call's tool view and names the wire tool directly.
+ */
+export const PROGRAM_CALL_ATTRIBUTE = 'data-program-call'
+export const PROGRAM_CALL_SELECTOR = `[${PROGRAM_CALL_ATTRIBUTE}]`
+/**
+ * The inert single-row preview of the active sub-call under a collapsed, running
+ * program call: excluded from file-row merging and sized to the column card's row height.
+ */
+export const CURRENT_SUBCALL_SELECTOR = '[data-current-subcall]'
+/** On a message action button while its asynchronous action runs; keeps the hover action row visible. */
+export const ACTION_ONGOING_ATTRIBUTE = 'data-action-ongoing'
+export const ACTION_ONGOING_SELECTOR = `[${ACTION_ONGOING_ATTRIBUTE}]`
 /** One thinking row; its phase is its data-state attribute. */
 export const THINK_ROW_SELECTOR = '[data-variant="think"]'
 /**
@@ -183,6 +200,8 @@ export const CHAT_MOTION_SCOPE_SELECTOR = '[data-chat-motion]'
 export const CHAT_TURN_ATTRIBUTE = 'data-chat-turn'
 /** On a settled user row; the submission hold keys on its arrival. */
 export const USER_ROW_KIND = 'user'
+/** On a steering message's row: a message the reader sent into the running turn, rendered with the reader's own bubble. */
+export const STEERING_ROW_KIND = 'steering'
 /** The kind attribute itself, whose values say what a flow row is. */
 export const FLOW_KIND_ATTRIBUTE = 'data-chat-flow-kind'
 /** The kind of an assistant step's row: its thinking or its output. */
@@ -351,6 +370,15 @@ export const SETTINGS_BUTTON_SELECTOR = '[data-dsh-claude-part~="settings-area"]
 export const FOOTER_ACTIONS_SELECTOR = '[data-dsh-claude-part~="footer-actions"]'
 /** A slot anchor; its children are the host's real entries. */
 export const SLOT_ANCHOR_SELECTOR = '[data-slot]'
+/**
+ * Per-registrant item root inside a list slot (`display: contents`): remains
+ * mounted even when a registrant returns null, so list-slot readers unwrap it
+ * and ignore empty wrappers.
+ */
+export const SLOT_ITEM_ATTRIBUTE = 'data-slot-item'
+export const SLOT_ITEM_SELECTOR = `[${SLOT_ITEM_ATTRIBUTE}]`
+/** Error boundary wrapper rendered when a slot registrant throws. */
+export const SLOT_ERROR_ATTRIBUTE = 'data-slot-error'
 /** `dsh-client-ui-subagent` embedded conversation column, including its composer. */
 export const SIDEBAR_CHAT_SELECTOR = '[data-sidebar-chat]'
 /** Slot anchors delimit part-walk regions, avoiding document-wide queries (D3). */
@@ -456,7 +484,7 @@ export const PLUGIN_SHEET_OWNER_ATTRIBUTE = 'data-plugin'
 export const PLUGIN_SHEET_PATH_ATTRIBUTE = 'data-plugin-css'
 export const PLUGIN_STYLE_PATH_ATTRIBUTE = 'data-path'
 /** The sheet dsh-rewind's browser half tags with its package name while it runs, read to hand the rewind write actions over (D111). */
-export const REWIND_PEER_SHEET_SELECTOR = 'style[data-plugin="dsh-rewind-plugin"]'
+export const REWIND_PEER_SHEET_SELECTOR = `style[data-plugin="${REWIND_PEER_PACKAGE}"]`
 
 /* ---------- a plugin's footer control ---------- */
 /** Plugin-owned footer naming lets the skin find update controls without hashed class names. */
@@ -508,7 +536,6 @@ export const WORKSPACE_ROW_SELECTOR = `[${SESSION_ROW_KEY_ATTRIBUTE}^="workspace
 /** Whether a workspace row's workspace stands open; the host writes it beside the row's role. */
 export const WORKSPACE_ROW_EXPANDED_ATTRIBUTE = 'aria-expanded'
 
-/* ---------- the sidebar's session rows ---------- */
 /** Idle rows render this optional third-party leading decoration outlet. */
 export const SESSION_STATUS_OUTLET_SELECTOR = '[data-slot="sidebar.session.row.leading"]'
 

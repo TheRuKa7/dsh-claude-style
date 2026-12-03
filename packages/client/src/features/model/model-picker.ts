@@ -1,11 +1,11 @@
-import { MODEL_OFFICIAL_GROUP } from './model-labels'
-import { modelGroupName } from './provider-name'
+import { MODEL_OFFICIAL_GROUP } from '../../shared/model-labels'
+import { modelGroupName } from '../../shared/provider-name'
 import { activeLocale } from '../../core/i18n'
 import { ensureSeatPart } from './seat-box'
 import type { SeatPart } from './seat-box'
 import { readPrefs } from '../../core/prefs'
 import { withSlots } from '@dsh-claude-style/engine/host'
-import { createModelCatalog } from './catalog'
+import { createModelCatalog } from '../../shared/model-catalog'
 import { createModelSubMenu } from './sub-menu'
 import { createModelRows, modelComparator } from './rows'
 import { buildElement, closestFrom } from '@dsh-claude-style/engine/dom'
@@ -16,10 +16,11 @@ import type { HostModelDirectory, HostModelGroup, HostSlotsService } from '@dsh-
 import type { CloseReason, FeatureHandle } from '@dsh-claude-style/engine/scheduler'
 import type { FeatureUi } from '../../core/feature'
 import type manifest from './model-picker.manifest'
-import type { CatalogProvider, ModelCatalog } from './catalog'
+import type { CatalogProvider, ModelCatalog } from '../../shared/model-catalog'
 import { copy } from './copy'
 import { createModelCards } from './model-cards'
 import { createModelFooter } from './model-footer'
+import { createModelLabel } from './model-label'
 import { createSeatLabels } from './seat-labels'
 
 /** What the effort picker and the settings page read off the model picker (ui.model). */
@@ -121,6 +122,18 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
   }
 
   /**
+   * The host's inline model label (features/model/model-label.ts): a row asks it
+   * for a cell, and a plugin that registers `conversation.input.model.label`
+   * draws the model's own words there. `signature` is part of every paint's
+   * reading, so a registration or a hand-back repaints the rows.
+   */
+  const modelLabel = createModelLabel({
+    ctx,
+    slots: () => slots,
+    schedule() { if (ui.schedule) ui.schedule() },
+  })
+
+  /**
    * The cards half of the picker (features/model/model-cards.ts): the two
    * popovers' open, close, dwell and placement. `onOpen` loads the catalog
    * and repaints level 1 from scratch; `createSub` builds level 2's content
@@ -135,6 +148,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
       // Repaint rows only when the catalog signature changes so large catalogs
       // open without rebuilding unchanged DOM nodes; rate badges refresh in place.
       renderModelBody()
+      modelLabel.publish()
     },
     createSub() {
       return createModelSubMenu({
@@ -142,6 +156,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
         snapshot() { return modelCatalog.snapshot() },
         current() { return modelCatalog.current(modelCatalog.snapshot()) },
         signature: subSignature,
+        onPaint() { modelLabel.publish() },
       })
     },
     anchor() { return labels.seatBox() ?? labels.trigger() },
@@ -172,6 +187,8 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
       },
       /** Both cards hang above the seat: a fold's new height moves their top. */
       reposition: () => cards.position(),
+      /** The host's inline model label, when a plugin owns the rows' words. */
+      label: (group, model, selected) => modelLabel.cell(group, model, selected),
   })
 
   /**
@@ -229,7 +246,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
     const groups = (snap && snap.groups) || []
     const current = modelCatalog.current(snap)
     const prefs = readPrefs()
-    let sig = [status, activeLocale(), modelFooter.signature(), current ? `${current.group.id}/${current.model.id}` : '', prefs.quickProviders.join(','), prefs.modelDescriptions !== false].join('|')
+    let sig = [status, activeLocale(), modelFooter.signature(), modelLabel.signature(), current ? `${current.group.id}/${current.model.id}` : '', prefs.quickProviders.join(','), prefs.modelDescriptions !== false, prefs.modelGroupsFolded === true].join('|')
     sig += rowsSignature(groups)
     if (sig === modelBodySig) {
       modelRows.refreshRates()
@@ -321,7 +338,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
     const sections = modelRows.levelOneSections(groups)
     const listed: string[] = []
     for (let s = 0; s < sections.length; s++) listed.push(sections[s].id)
-    let sig = `more|${listed.join(',')}`
+    let sig = `more|${listed.join(',')}|label:${modelLabel.signature()}`
     sig += rowsSignature(groups)
     if (current) sig += `#${current.group.id}/${current.model.id}`
     return sig
@@ -343,8 +360,14 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
   function syncModelPicker() {
     const seat = labels.sync()
     if (seat === 'handedBack' || seat === 'drawnInNewChrome') modelBodySig = ''
-    if (seat === 'handedBack' || seat === 'noSlot') return
+    if (seat === 'handedBack' || seat === 'noSlot') {
+      // The rows' document went with the seat: the cells' portals come off now,
+      // rather than on whatever pass rebuilds the cards next.
+      modelLabel.publish()
+      return
+    }
     renderModelBody()
+    modelLabel.publish()
     modelFooter.refresh()
     if (cards.subOpen()) {
       const modelSub = cards.sub()
@@ -363,9 +386,17 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
    * slot changes are rare, and the pass the wake buys is the same one the
    * ledger's read needs. A host without the event answers the swap's other
    * wakes (a seat resize) a frame later instead.
+   *
+   * The model rows read the same ledger (model-label.ts), and a host that
+   * serves no `slots.subscribe` moves it without the bridge's revision: the
+   * kept label answer drops here, so the pass below paints the rows the new
+   * ledger calls for.
    */
   if (typeof ctx.on === 'function') {
-    ctx.effect(() => ctx.on!('slots/changed', () => { ui.schedule?.() }), 'dsh-claude-style: model seat ledger')
+    ctx.effect(() => ctx.on!('slots/changed', () => {
+      modelLabel.invalidate()
+      ui.schedule?.()
+    }), 'dsh-claude-style: model seat ledger')
   }
 
   // One sweep of this generation's strays, before the first pass: a document
@@ -473,6 +504,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
       modelCatalog.resetWarm()
       cards.dispose()
       modelFooter.dispose()
+      modelLabel.dispose()
       if (slotsFiber !== null) slotsFiber.dispose()
     }
   }

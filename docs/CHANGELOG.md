@@ -2,6 +2,76 @@
 
 All notable changes to `dsh-claude-style` are documented here, newest first.
 
+## [0.22.6] - 2026-11-30
+
+[中文](#cn-0.22.6) | [English](#en-0.22.6)
+
+<h3 id="cn-0.22.6">新增功能</h3>
+
+- 重绘模型选择器新增分组默认折叠开关，打开后每次展开模型菜单先收起各供应商分组，点击分组标题再单独展开，设置变化即时生效
+- 重绘的模型选择器接入宿主的模型行标签插槽，第三方插件注册 conversation.input.model.label 后可在模型名旁显示配额用量、计费倍率或延迟状态，没有插件提供标签时仍由皮肤绘制模型名与发布标记
+- 宽表格横向溢出时在右缘显示渐隐阴影，提示右侧还有内容
+
+### 问题修复
+
+- 修复输入框粘贴多段草稿后编辑或换行导致后续段落消失的问题，原位渲染按文本节点内的嵌入换行拆分逻辑行并将共享同一文本节点的块合并渲染，不再裁切同节点内的后续段落或错位隐藏后续源码行
+- 侧栏取消固定在重启后立即恢复，取消的入口写入插件自己的 overlay 文件并在启动时立刻重放，面板注册那一刻就隐藏，不再先以固定态出现几秒
+- 修复插话发送的长消息不再折叠的问题，插话消息无论在等待接管还是被本轮取用后都与普通读者消息一样封顶并带展开控件
+- 修复宽表格在指针悬停时高度增加的问题，全局滚动条规则改为读取宿主的滚动条宽度 token
+
+<h3 id="en-0.22.6">New Features</h3>
+
+- The rebuilt model picker gains a fold-groups-by-default switch; when on, opening the model menu starts with each provider group folded and pressing a group heading expands just that group, with setting changes taking effect immediately
+- The rebuilt model picker renders the host's inline model label, so a third-party plugin that registers conversation.input.model.label can draw quota usage, a billing multiplier or a latency mark beside the model name, and with no contribution the skin still draws the model's name and release mark
+- Show a soft edge shadow on wide tables that overflow horizontally, so the reader can tell more columns lie beyond the visible edge
+
+### Bug Fixes
+
+- Fix subsequent paragraphs disappearing after editing or inserting a line break in a pasted multi-paragraph draft — in-place composer rendering now splits embedded newlines inside a Lexical text span into logical lines and renders blocks sharing a span together instead of clipping later paragraphs or shifting hidden-line selectors onto following blocks
+- Restore unpinned sidebar entries immediately on restart — the choice persists in the plugin's own overlay file, replays at plugin start, and hides a launcher as soon as its panel registers instead of showing it pinned for seconds
+- Fix long messages sent into a running turn not folding, giving a steering message the same cap and expand control as any other message from the reader, both while it waits and after the turn takes it in
+- Fix wide tables growing taller when their horizontal scrollbar appears by reading the host's scrollbar width token instead of overriding scrollbar-width globally
+
+## [0.22.5] - 2026-11-28
+
+[中文](#cn-0.22.5) | [English](#en-0.22.5)
+
+<h3 id="cn-0.22.5">新增功能</h3>
+
+- 思考内容显示新增「保持折叠」选项，在保留聊天区滚动与折叠动画的同时不自动展开思考块，避免配合思考翻译插件时触发全量翻译消耗
+- 对话设置新增「消息导航位置」选项，支持在左上角、左侧居中与右侧居中之间切换
+
+### 体验优化
+
+- 适配宿主最新版本中的 React 19 运行时、列表插槽项包装层、折叠程序工具调用与侧边对话过滤，并同步外观卡片选中色与进行中消息操作的可见状态
+
+### 问题修复
+
+- 修复与 dsh-voice-prompt-enhancer 同时启用时“优化”按钮与模型选择器重叠的问题，并保留它与后续语音按钮的紧凑间距
+- 修复开启「悬停展开侧栏」后，指针移到对话区左上方的消息导航栏时侧栏先行展开、遮住导航栏而无法选择轮次
+
+### 其他变更
+
+- 延后加载的功能改由宿主的客户端模块系统按插件当前修订号提供，会话面板的统计与 Token 用量两节直接读取宿主的会话投影，面板路由不再汇总这两项
+
+<h3 id="en-0.22.5">New Features</h3>
+
+- Add a Keep collapsed option to Reasoning display so thinking rows stay collapsed while chat animations stay on, preventing automatic full thinking translation when paired with cot-translation
+- Add Message navigator position in Chat settings to choose between top left, left center and right center
+
+### Improvements
+
+- Adapted to the latest host runtime with React 19 peer support, list-slot item wrappers, collapsed program call previews, side-conversation filtering, appearance card selection tokens and ongoing message-action visibility
+
+### Bug Fixes
+
+- Keep dsh-voice-prompt-enhancer's enhance button clear of the model selector while preserving its tightening beside a following voice control
+- Keep the hover-to-peek sidebar from opening over the message navigator rail at the conversation's top left, so its turns can be picked while the peek is on
+
+### Chores
+
+- Deferred features now load through the host's client module system at the plugin's current revision, and the session panel's statistics and token usage sections read the host's session projections directly instead of the panel route's summary
+
 ## [0.22.4] - 2026-11-26
 
 [中文](#cn-0.22.4) | [English](#en-0.22.4)

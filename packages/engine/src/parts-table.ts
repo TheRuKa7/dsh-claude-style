@@ -1,11 +1,11 @@
 /**
- * The vocabulary the tables are built from: the two attributes the marking pass writes and the anchors two of the host's menus stand in, handed over at install (packages/engine/src/parts.ts, D73).
+ * The vocabulary the tables are built from: the two attributes the marking pass writes and the anchors three of the host's menus stand in, handed over at install (packages/engine/src/parts.ts, D73).
  */
 export interface PartsTableVocabulary {
   /** The attribute a marked node carries: the part names it stands for, space-separated. */
   part: string
   /** The anchors the skin's own menus stand in, which the menu parts are read under. */
-  regions: { account: string, hero: string }
+  regions: { account: string, hero: string, more: string }
   /** Skin-owned class and attribute names read as the held side of hold relations (D73). */
   marks: {
     homeSeat: string
@@ -184,7 +184,7 @@ export const RIGHTBAR_PARTS: PartTable = {
 }
 
 /**
- * The rows of a host menu card. The host portals its menus to `<body>` with no marker of its own, so the region is the skin's own stamp on the card: only the feature that recognises it (features/account, features/hero-menu) writes one, and the rows are read the moment it lands.
+ * The rows of a host menu card. The host portals its menus to `<body>` with no marker of its own, so the region is the skin's own stamp on the card: only the feature that recognises it (features/account, features/hero-menu, features/sidebar-entries) writes one, and the rows are read the moment it lands.
  */
 export const MENU_PARTS: PartTable = {
   itemWrap: 'menu-item',
@@ -284,7 +284,7 @@ export function partRegions(vocabulary: PartsTableVocabulary): PartRegion[] {
     { within: CONVERSATION_HEADER_SLOT_SELECTOR, parts: HEADER_PARTS },
     { within: `${CONVERSATION_SCROLL_SELECTOR}, ${COMPOSER_CARD_SELECTOR}`, parts: CONVERSATION_PARTS, skip: COMPOSER_OVERLAY_SELECTOR },
     { within: RIGHTBAR_COLUMN_SELECTOR, parts: RIGHTBAR_PARTS },
-    { within: `[${vocabulary.regions.account}], [${vocabulary.regions.hero}]`, parts: MENU_PARTS },
+    { within: `[${vocabulary.regions.account}], [${vocabulary.regions.hero}], [${vocabulary.regions.more}]`, parts: MENU_PARTS },
   ]
 }
 
@@ -359,13 +359,40 @@ export function holdRelations(vocabulary: PartsTableVocabulary): HoldRelation[] 
   },
   // features/composer/responsive.css: an occupied right slot keeps its control's
   // content width and gives the conversation row its min-content wrapping floor.
+  // List slots wrap each registrant in a display:contents `[data-slot-item]` root
+  // that stays mounted when a registrant returns null; only real elements inside
+  // the slot (or directly under it on older hosts) mark the slot filled.
   // This relation writes only the holder's attribute. React-owned slot children
   // stay under their slot so a later insertBefore keeps its reference sibling.
   {
     name: 'composer-right-filled',
     holder: '[data-composer-card]',
-    held: '[data-slot="conversation.input.right"] > *',
-    attributes: [],
+    held: '[data-slot="conversation.input.right"] > :not([data-slot-item]):not([data-slot-error]), [data-slot="conversation.input.right"] > [data-slot-item] > :not([data-slot-error])',
+    attributes: ['data-slot', 'data-slot-item', 'data-slot-error'],
+  },
+  // theme/sidebar.css: list slots keep an empty `[data-slot-item]` mounted when a
+  // registrant returns null, so `[data-slot]:empty` no longer marks an idle row.
+  // Track list-slot item wrappers and real elements separately so dynamic mounts
+  // and removals inside an item wrapper update the empty-outlet styling cleanly.
+  {
+    name: 'leading-slot-item',
+    holder: '[data-slot="sidebar.session.row.leading"]',
+    held: '[data-slot="sidebar.session.row.leading"] > [data-slot-item]',
+    attributes: ['data-slot', 'data-slot-item'],
+  },
+  {
+    name: 'leading-slot-filled',
+    holder: '[data-slot="sidebar.session.row.leading"]',
+    held: '[data-slot="sidebar.session.row.leading"] > :not([data-slot-item]):not([data-slot-error]), [data-slot="sidebar.session.row.leading"] > [data-slot-item] > :not([data-slot-error])',
+    attributes: ['data-slot', 'data-slot-item', 'data-slot-error'],
+  },
+  // features/message-actions/message-actions.css: keep the user message's action
+  // row visible while an action button reports an ongoing operation.
+  {
+    name: 'message-action-ongoing',
+    holder: '[data-chat-flow-kind="user"]',
+    held: '[data-action-ongoing]',
+    attributes: ['data-chat-flow-kind', 'data-action-ongoing'],
   },
   // features/composer/inline-bar.css: the activity seat carries the stop button
   // while a turn runs, and its flex item is out of the flow while it is empty —
